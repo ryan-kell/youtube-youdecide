@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "YouDecide",
+  "version": "0.1.0",
+  "description": "Pick how long you'll watch YouTube. Only videos that fit are shown, and you're locked out when time is up.",
+  "permissions": ["storage", "alarms"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YouDecide",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*", "*://m.youtube.com/*"],
+      "js": ["shared.js", "selectors.js", "content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
