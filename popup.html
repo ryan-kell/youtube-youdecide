@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { width: 300px; margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif; background: #1c1c1f; color: #f1f1f1; }
+    h1 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #ff4e45; margin: 0 0 8px; }
+    #status { font-size: 20px; font-weight: 600; }
+    #detail { color: #aaa; margin-bottom: 12px; }
+    button { font: inherit; border: 0; border-radius: 8px; padding: 8px 12px; background: #2a2a2f; color: #f1f1f1; cursor: pointer; width: 100%; }
+    button:hover { background: #36363c; }
+    h2 { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: .06em; margin: 16px 0 6px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { margin: 6px 0; color: #ccc; }
+    .when { color: #777; }
+    .empty { color: #777; }
+    #perm { background: #4a1e1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+    #perm p { margin: 0 0 8px; }
+    #grant { background: #f1f1f1; color: #0f0f0f; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>YouDecide</h1>
+  <div id="perm" hidden>
+    <p>YouDecide doesn't have access to YouTube yet, so it can't do anything.</p>
+    <button id="grant">Allow on YouTube</button>
+  </div>
+  <div id="status">…</div>
+  <div id="detail"></div>
+  <button id="end" hidden>End my session now</button>
+  <h2>Extensions today</h2>
+  <ul id="reasons"></ul>
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
