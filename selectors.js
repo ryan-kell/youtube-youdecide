@@ -2,7 +2,7 @@
 // YouTube renames its page elements from time to time. When filtering stops
 // working, inspect a video card in DevTools and update this file.
 
-self.YD_SEL = {
+globalThis.YD_SEL = {
   // A single video in a feed, search results or the "up next" sidebar.
   // Desktop (old and new layouts) and m.youtube.com.
   videoCards: [

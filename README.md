@@ -27,6 +27,31 @@ clears at midnight.
 The toolbar button shows time left and the reasons you've given today, and has an
 "End my session now" button.
 
+## Install (Firefox)
+
+Needs Firefox 140 or newer (142 on Android).
+
+**To try it out** (removed when Firefox restarts):
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and select `manifest.json` in this folder.
+
+**To keep it installed**, Firefox needs a signed copy. Signing is free and private
+(the add-on isn't listed publicly):
+1. Create a free account at addons.mozilla.org and get API keys under
+   *Developer Hub → Manage API Keys*.
+2. In this folder run:
+   ```
+   npx web-ext sign --channel=unlisted --api-key=YOUR_KEY --api-secret=YOUR_SECRET
+   ```
+3. Open the `.xpi` file it creates in `web-ext-artifacts/` with Firefox.
+
+(Firefox Developer Edition or Nightly can install it unsigned instead: set
+`xpinstall.signatures.required` to `false` in `about:config`.)
+
+**Allow it on YouTube.** Firefox may install it with site access turned off. If the
+YouDecide toolbar popup shows "Allow on YouTube", click it. (Or: Extensions button
+→ YouDecide → *Always allow on youtube.com*.)
+
 ## Settings
 
 Edit the top of `shared.js`: cooldown length, minimum reason length, preset
@@ -53,5 +78,6 @@ update the card or duration-badge selectors there.
 ## Limits
 
 This adds friction rather than a hard block: you can always disable the extension
-in `chrome://extensions`. To cover incognito windows, enable "Allow in Incognito"
+in `chrome://extensions` or `about:addons`. A temporarily loaded Firefox add-on
+is also removed by restarting Firefox, so use the signed install for real use. To cover incognito windows, enable "Allow in Incognito"
 on the extension's details page.

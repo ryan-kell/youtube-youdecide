@@ -1,7 +1,7 @@
 // Shared settings and session-state helpers.
 // Loaded by the content script, the toolbar popup and the background worker.
 
-self.YD = {
+globalThis.YD = {
   // ---- Settings you may want to tweak ----
   COOLDOWN_MS: 5 * 60 * 1000,   // wait after submitting an unlock reason
   MIN_REASON_CHARS: 20,         // minimum length of the unlock reason

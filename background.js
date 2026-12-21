@@ -1,5 +1,6 @@
 // Background worker: toolbar badge and the "Close YouTube" button.
-importScripts("shared.js");
+// Chrome runs this as a service worker; Firefox loads shared.js first via the manifest.
+if (typeof importScripts === "function") importScripts("shared.js");
 
 async function updateBadge() {
   const state = await YD.load();

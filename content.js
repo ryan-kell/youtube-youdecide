@@ -2,10 +2,10 @@
 // unlock reason and cooldown. Runs on every YouTube page.
 
 (() => {
-  if (window.__ydLoaded) return;
-  window.__ydLoaded = true;
+  if (globalThis.__ydLoaded) return;
+  globalThis.__ydLoaded = true;
 
-  const SEL = self.YD_SEL;
+  const SEL = globalThis.YD_SEL;
   const TIME_RE = /(?:^|\s)((?:\d+:)?\d{1,2}:\d{2})(?:\s|$)/;
 
   let state = null;       // saved state; null until loaded
@@ -27,11 +27,15 @@
   // ---------------------------------------------------------------------------
   const host = document.createElement("yd-root");
   const shadow = host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>${UI_CSS()}</style>
-    <div id="overlay" hidden></div>
-    <div id="pill" hidden></div>`;
-  const overlay = shadow.getElementById("overlay");
-  const pill = shadow.getElementById("pill");
+  const uiStyle = document.createElement("style");
+  uiStyle.textContent = UI_CSS();
+  const overlay = document.createElement("div");
+  overlay.id = "overlay";
+  overlay.hidden = true;
+  const pill = document.createElement("div");
+  pill.id = "pill";
+  pill.hidden = true;
+  shadow.append(uiStyle, overlay, pill);
 
   // Keys typed in our text boxes must not reach YouTube's keyboard shortcuts.
   for (const t of ["keydown", "keyup", "keypress"]) {

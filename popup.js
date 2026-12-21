@@ -50,3 +50,18 @@ endBtn.addEventListener("click", async () => {
 chrome.storage.onChanged.addListener(async () => { state = await YD.load(); render(); });
 YD.load().then((s) => { state = s; render(); });
 setInterval(render, 1000);
+
+// Firefox treats site access as something the user grants, and it can start
+// switched off. Without it the content script never runs, so say so here.
+const YT_ORIGINS = { origins: ["*://www.youtube.com/*", "*://m.youtube.com/*"] };
+const permEl = document.getElementById("perm");
+
+async function checkAccess() {
+  permEl.hidden = await chrome.permissions.contains(YT_ORIGINS);
+}
+
+document.getElementById("grant").addEventListener("click", async () => {
+  await chrome.permissions.request(YT_ORIGINS);
+  checkAccess();
+});
+checkAccess();

@@ -14,10 +14,17 @@
     li { margin: 6px 0; color: #ccc; }
     .when { color: #777; }
     .empty { color: #777; }
+    #perm { background: #4a1e1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+    #perm p { margin: 0 0 8px; }
+    #grant { background: #f1f1f1; color: #0f0f0f; font-weight: 600; }
   </style>
 </head>
 <body>
   <h1>YouDecide</h1>
+  <div id="perm" hidden>
+    <p>YouDecide doesn't have access to YouTube yet, so it can't do anything.</p>
+    <button id="grant">Allow on YouTube</button>
+  </div>
   <div id="status">…</div>
   <div id="detail"></div>
   <button id="end" hidden>End my session now</button>
