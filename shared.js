@@ -7,6 +7,7 @@ globalThis.YD = {
   MIN_REASON_CHARS: 20,         // minimum length of the unlock reason
   PRESETS: [10, 15, 30, 45, 60, 90],
   MAX_MINUTES: 480,
+  ALMOST_OVER_MS: 5 * 60 * 1000, // show the "session almost over" banner
   HIDE_SHORTS: true,            // Shorts have no fixed length, so hide them
   HIDE_LIVE: true,              // live streams have no fixed length either
 

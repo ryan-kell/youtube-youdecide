@@ -11,6 +11,7 @@
   let state = null;       // saved state; null until loaded
   let uiStep = null;      // "reason" while the user is writing an unlock reason
   let currentView = null; // loading | none | active | ended | reason | cooldown
+  let tooLongCount = 0;   // results hidden on this page for being too long
 
   // ---------------------------------------------------------------------------
   // Page-level styles (hiding cards, freezing scroll while locked)
@@ -35,7 +36,11 @@
   const pill = document.createElement("div");
   pill.id = "pill";
   pill.hidden = true;
-  shadow.append(uiStyle, overlay, pill);
+  const banner = document.createElement("div");
+  banner.id = "banner";
+  banner.setAttribute("role", "status");
+  banner.hidden = true;
+  shadow.append(uiStyle, overlay, pill, banner);
 
   // Keys typed in our text boxes must not reach YouTube's keyboard shortcuts.
   for (const t of ["keydown", "keyup", "keypress"]) {
@@ -147,6 +152,7 @@
     document.documentElement.classList.toggle("yd-locked", isBlocking());
     overlay.hidden = view === "active";
     pill.hidden = view !== "active";
+    if (view !== "active") banner.hidden = true;
     overlay.replaceChildren();
 
     if (view === "active") {
@@ -267,7 +273,27 @@
       }
       pill.textContent = text;
       pill.classList.toggle("warn", left < 2 * 60_000);
+      pill.classList.toggle("soon", left >= 2 * 60_000 && left < YD.ALMOST_OVER_MS);
+      updateBanner(left);
     }
+  }
+
+  // Near the end of a session most results are longer than the time left, so
+  // say why the page looks sparse. Not shown on video pages, where it would
+  // cover the player.
+  function updateBanner(left) {
+    const show = left < YD.ALMOST_OVER_MS && location.pathname !== "/watch"
+      && !location.pathname.startsWith("/shorts");
+    banner.hidden = !show;
+    if (!show) return;
+    const hidden = tooLongCount
+      ? ` ${tooLongCount} longer video${tooLongCount === 1 ? "" : "s"} hidden here.`
+      : "";
+    banner.replaceChildren(
+      h("strong", {}, `Session almost over: ${YD.fmt(left)} left.`),
+      ` Only videos shorter than that are shown, so results may be limited.${hidden}`,
+    );
+    banner.classList.toggle("warn", left < 2 * 60_000);
   }
 
   // ---------------------------------------------------------------------------
@@ -299,19 +325,24 @@
       document.querySelectorAll(SEL.shortsShelves).forEach((el) => el.classList.add("yd-hidden"));
     }
 
+    let tooLong = 0;
     for (const card of document.querySelectorAll(SEL.videoCards)) {
       // Only handle the outermost card; hiding an inner one leaves a gap.
       if (card.parentElement && card.parentElement.closest(SEL.videoCards)) continue;
       const info = cardInfo(card);
       let hide = false;
       let pending = false;
-      if (info.kind === "video") hide = info.sec > remainingSec;
+      if (info.kind === "video") {
+        hide = info.sec > remainingSec;
+        if (hide) tooLong++;
+      }
       else if (info.kind === "short") hide = YD.HIDE_SHORTS;
       else if (info.kind === "live") hide = YD.HIDE_LIVE;
       else pending = true; // length not loaded yet (or a mix/ad): keep invisible
       card.classList.toggle("yd-hidden", hide);
       card.classList.toggle("yd-pending", !hide && pending);
     }
+    tooLongCount = tooLong;
   }
 
   let filterQueued = false;
@@ -409,6 +440,18 @@
         font: 500 13px/1.4 "Roboto", system-ui, sans-serif; font-variant-numeric: tabular-nums;
       }
       #pill.warn { background: #b3261e; border-color: #b3261e; }
+      #pill.soon { background: #7a5a00; border-color: #a77c00; }
+      #banner {
+        position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+        z-index: 2147483646; width: max-content; max-width: min(640px, calc(100vw - 32px));
+        background: #3d2f00; color: #ffe8a3; border: 1px solid #a77c00;
+        padding: 8px 14px; border-radius: 10px; pointer-events: none;
+        box-shadow: 0 4px 16px rgba(0,0,0,.35);
+        font: 13px/1.45 "Roboto", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+      }
+      #banner strong { font-weight: 600; color: #fff3cc; }
+      #banner.warn { background: #4a1210; color: #ffd6d3; border-color: #b3261e; }
+      #banner.warn strong { color: #fff; }
     `;
   }
 })();

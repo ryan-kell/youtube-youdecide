@@ -6,6 +6,8 @@ A browser extension that makes you decide how long you'll watch YouTube.
 2. **During the session**, it only shows videos that fit in the time you have left
    (home, search, the "up next" sidebar). Shorts, live streams and anything whose
    length can't be read are hidden. A small timer sits in the bottom-left corner.
+   In the last 5 minutes the timer turns amber, and a banner at the top of the page
+   warns that results may be limited and says how many longer videos are hidden.
 3. **When time is up**, YouTube is locked behind a "Viewing session has ended" screen.
    Videos pause and clicks and keyboard shortcuts are blocked.
 4. **To unlock**, you have to type (not paste) why you're extending, then wait out a
@@ -54,7 +56,7 @@ YouDecide toolbar popup shows "Allow on YouTube", click it. (Or: Extensions butt
 
 ## Settings
 
-Edit the top of `shared.js`: cooldown length, minimum reason length, preset
+Edit the top of `shared.js`: cooldown length, when the "almost over" banner appears, minimum reason length, preset
 buttons, whether Shorts and live streams are hidden. Reload the extension in
 `chrome://extensions` afterwards.
 
