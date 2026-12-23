@@ -10,8 +10,9 @@ A browser extension that makes you decide how long you'll watch YouTube.
    warns that results may be limited and says how many longer videos are hidden.
    A thin bar across the top of the page empties over the whole session.
    If a video is opened that won't finish in the time left (by autoplay, a playlist,
-   a direct link, or because time passed after the results loaded), it's stopped
-   with a "This video won't finish before your session ends" screen.
+   a direct link, or because time passed after the results loaded), a small notice
+   in the bottom-right corner says how much of it won't play. The video keeps
+   playing, and "Got it" dismisses the notice.
 3. **When time is up**, YouTube is locked behind a "Viewing session has ended" screen.
    Videos pause and clicks and keyboard shortcuts are blocked.
 4. **To unlock**, you have to type (not paste) why you're extending, then wait out a

@@ -1,5 +1,5 @@
 // YouDecide content script: session prompt, video filtering, progress bar,
-// "won't finish" check, lock screen, unlock reason and cooldown.
+// "won't finish" notice, lock screen, unlock reason and cooldown.
 // Runs on every YouTube page.
 
 (() => {
@@ -13,10 +13,11 @@
   let uiStep = null;      // "reason" while the user is writing an unlock reason
   let currentView = null; // loading | none | active | ended | reason | cooldown
   let tooLongCount = 0;   // results hidden on this page for being too long
-  // "Won't finish" check: each video is checked once, when it starts playing.
-  let fitSession = null;  // startedAt of the session the results below belong to
-  let approvedVideo = null; // video id that fit when it started
-  let blocked = null;       // { id, needSec, leftSec } for a video that won't fit
+  // "Won't finish" notice: each video is checked once, when it starts playing.
+  let fitSession = null;    // startedAt of the session the results below belong to
+  let checkedVideo = null;  // video id already checked
+  let longVideo = null;     // video id that won't finish before the session ends
+  let dismissedVideo = null; // video id whose notice was acknowledged
 
   // ---------------------------------------------------------------------------
   // Page-level styles (hiding cards, freezing scroll while locked)
@@ -45,6 +46,13 @@
   banner.id = "banner";
   banner.setAttribute("role", "status");
   banner.hidden = true;
+  const fitNote = document.createElement("div");
+  fitNote.id = "fitnote";
+  fitNote.setAttribute("role", "status");
+  fitNote.hidden = true;
+  for (const t of ["keydown", "keyup", "keypress"]) {
+    fitNote.addEventListener(t, (e) => e.stopPropagation());
+  }
   const progress = document.createElement("div");
   progress.id = "progress";
   progress.setAttribute("role", "progressbar");
@@ -53,7 +61,7 @@
   const progressFill = document.createElement("div");
   progressFill.id = "progress-fill";
   progress.append(progressFill);
-  shadow.append(uiStyle, overlay, pill, banner, progress);
+  shadow.append(uiStyle, overlay, pill, banner, fitNote, progress);
 
   // Keys typed in our text boxes must not reach YouTube's keyboard shortcuts.
   for (const t of ["keydown", "keyup", "keypress"]) {
@@ -109,17 +117,15 @@
     const eff = YD.effective(state);
     if (eff !== "ended") uiStep = null;
     if (eff === "ended" && uiStep === "reason") return "reason";
-    if (eff === "active") {
-      checkVideoFits();
-      if (blocked) return "wontfit";
-    }
+    if (eff === "active") checkVideoFits();
     return eff;
   }
 
   // ---------------------------------------------------------------------------
-  // "Won't finish" check. The feed only lists videos that fit, but a video can
+  // "Won't finish" notice. The feed only lists videos that fit, but a video can
   // still be opened that doesn't: time passed since the list loaded, autoplay,
-  // end-of-video suggestions, playlists or a direct link. Check when it starts.
+  // end-of-video suggestions, playlists or a direct link. Check when it starts
+  // and show a small dismissible notice; the video keeps playing.
   // ---------------------------------------------------------------------------
   function currentVideoId() {
     if (location.pathname !== "/watch") return null;
@@ -129,19 +135,35 @@
   function checkVideoFits() {
     if (fitSession !== state.startedAt) { // new session: start fresh
       fitSession = state.startedAt;
-      approvedVideo = null;
-      blocked = null;
+      checkedVideo = longVideo = dismissedVideo = null;
     }
     const id = currentVideoId();
-    if (blocked && blocked.id !== id) blocked = null; // navigated away
-    if (!id || blocked || id === approvedVideo) return;
+    if (!id || id === checkedVideo) return;
     if (document.querySelector(SEL.adShowing)) return; // wait for the real video
     const video = document.querySelector(SEL.mainVideo);
     if (!video || !isFinite(video.duration) || video.duration <= 0) return; // not loaded yet
     const needSec = video.duration - video.currentTime;
     const leftSec = (state.endsAt - Date.now()) / 1000;
-    if (needSec > leftSec + 5) blocked = { id, needSec, leftSec };
-    else approvedVideo = id;
+    checkedVideo = id;
+    longVideo = needSec > leftSec + 5 ? id : null;
+  }
+
+  function updateFitNote(left) {
+    const id = currentVideoId();
+    const video = id && document.querySelector(SEL.mainVideo);
+    const show = !!video && id === longVideo && id !== dismissedVideo;
+    fitNote.hidden = !show;
+    if (!show) return;
+    const cutSec = video.duration - video.currentTime - left / 1000;
+    if (cutSec <= 5) { fitNote.hidden = true; return; } // it fits now (e.g. skipped ahead)
+    const text = `About ${YD.fmt(cutSec * 1000)} of it won't play before your session ends at ${YD.fmtClock(state.endsAt)}.`;
+    const p = fitNote.querySelector("p");
+    if (p) { p.textContent = text; return; }
+    fitNote.replaceChildren(
+      h("strong", {}, "This video is longer than your session"),
+      h("p", {}, text),
+      h("button", { onclick: () => { dismissedVideo = id; fitNote.hidden = true; } }, "Got it"),
+    );
   }
 
   async function startSession(minutes) {
@@ -203,6 +225,7 @@
     overlay.hidden = view === "active";
     pill.hidden = view !== "active";
     progress.hidden = view !== "active";
+    if (view !== "active") fitNote.hidden = true;
     if (view !== "active") banner.hidden = true;
     overlay.replaceChildren();
 
@@ -214,10 +237,7 @@
     if (view === "loading") return; // just the dark backdrop
     const card = h("div", { class: "card", role: "dialog", "aria-modal": "true" });
     overlay.append(card);
-    ({
-      none: renderPrompt, ended: renderEnded, reason: renderReason,
-      cooldown: renderCooldown, wontfit: renderWontFit,
-    })[view](card);
+    ({ none: renderPrompt, ended: renderEnded, reason: renderReason, cooldown: renderCooldown })[view](card);
     const focusable = card.querySelector("[autofocus]");
     if (focusable) setTimeout(() => focusable.focus(), 0);
   }
@@ -302,23 +322,6 @@
     );
   }
 
-  function renderWontFit(card) {
-    const goBack = () => {
-      if (history.length > 1) history.back();
-      else location.href = "/";
-    };
-    append(card,
-      h("div", { class: "eyebrow" }, "YouDecide"),
-      h("h1", {}, "This video won't finish before your session ends"),
-      h("p", { class: "sub" },
-        `It needs ${YD.fmt(blocked.needSec * 1000)} and you have ${YD.fmt(blocked.leftSec * 1000)} left. `
-        + "Pick something shorter instead."),
-      h("div", { class: "actions" },
-        h("button", { class: "link", onclick: () => { location.href = "/"; } }, "Go to Home"),
-        h("button", { class: "primary", onclick: goBack, autofocus: true }, "Go back")),
-    );
-  }
-
   function renderCooldown(card) {
     const last = (state.extensions || []).at(-1);
     card.classList.add("cooldown");
@@ -347,6 +350,7 @@
       pill.classList.toggle("soon", left >= 2 * 60_000 && left < YD.ALMOST_OVER_MS);
       updateBanner(left);
       updateProgress(left);
+      updateFitNote(left);
     }
   }
 
@@ -535,6 +539,22 @@
       #banner strong { font-weight: 600; color: #fff3cc; }
       #banner.warn { background: #4a1210; color: #ffd6d3; border-color: #b3261e; }
       #banner.warn strong { color: #fff; }
+      #fitnote {
+        position: fixed; right: 16px; bottom: 16px; z-index: 2147483646;
+        width: min(320px, calc(100vw - 32px));
+        background: rgba(28,28,31,.95); color: #f1f1f1; border: 1px solid #a77c00;
+        border-left: 4px solid #e0a100; border-radius: 10px; padding: 10px 12px;
+        box-shadow: 0 4px 16px rgba(0,0,0,.35);
+        font: 13px/1.45 "Roboto", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+      }
+      #fitnote[hidden] { display: none; }
+      #fitnote strong { display: block; font-weight: 600; margin-bottom: 2px; }
+      #fitnote p { margin: 0 0 8px; color: #ccc; }
+      #fitnote button {
+        background: #2a2a2f; color: #f1f1f1; font: 500 13px/1 "Roboto", system-ui, sans-serif;
+        padding: 7px 12px; border-radius: 8px;
+      }
+      #fitnote button:hover { background: #36363c; }
       #progress {
         position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2147483646;
         background: rgba(255,255,255,.08); pointer-events: none;
