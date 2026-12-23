@@ -35,6 +35,11 @@ globalThis.YD_SEL = {
     '[overlay-style="UPCOMING"]',
   ].join(","),
 
+  // The main video player on a watch page (not thumbnail hover previews).
+  mainVideo: ".html5-video-player video",
+  // Added to the player while an ad is playing.
+  adShowing: ".html5-video-player.ad-showing",
+
   // A link inside a card that points to a Short.
   shortsLink: 'a[href^="/shorts/"]',
 

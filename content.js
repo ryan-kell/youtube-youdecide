@@ -1,5 +1,6 @@
-// YouDecide content script: session prompt, video filtering, lock screen,
-// unlock reason and cooldown. Runs on every YouTube page.
+// YouDecide content script: session prompt, video filtering, progress bar,
+// "won't finish" check, lock screen, unlock reason and cooldown.
+// Runs on every YouTube page.
 
 (() => {
   if (globalThis.__ydLoaded) return;
@@ -12,6 +13,10 @@
   let uiStep = null;      // "reason" while the user is writing an unlock reason
   let currentView = null; // loading | none | active | ended | reason | cooldown
   let tooLongCount = 0;   // results hidden on this page for being too long
+  // "Won't finish" check: each video is checked once, when it starts playing.
+  let fitSession = null;  // startedAt of the session the results below belong to
+  let approvedVideo = null; // video id that fit when it started
+  let blocked = null;       // { id, needSec, leftSec } for a video that won't fit
 
   // ---------------------------------------------------------------------------
   // Page-level styles (hiding cards, freezing scroll while locked)
@@ -40,7 +45,15 @@
   banner.id = "banner";
   banner.setAttribute("role", "status");
   banner.hidden = true;
-  shadow.append(uiStyle, overlay, pill, banner);
+  const progress = document.createElement("div");
+  progress.id = "progress";
+  progress.setAttribute("role", "progressbar");
+  progress.setAttribute("aria-label", "Viewing session time left");
+  progress.hidden = true;
+  const progressFill = document.createElement("div");
+  progressFill.id = "progress-fill";
+  progress.append(progressFill);
+  shadow.append(uiStyle, overlay, pill, banner, progress);
 
   // Keys typed in our text boxes must not reach YouTube's keyboard shortcuts.
   for (const t of ["keydown", "keyup", "keypress"]) {
@@ -80,7 +93,12 @@
     });
   }
   document.addEventListener("play", (e) => {
-    if (isBlocking() && e.target instanceof HTMLMediaElement) e.target.pause();
+    if (!(e.target instanceof HTMLMediaElement)) return;
+    if (currentView === "active") tick(); // run the "won't finish" check right away
+    if (isBlocking()) e.target.pause();
+  }, true);
+  document.addEventListener("durationchange", (e) => {
+    if (currentView === "active" && e.target instanceof HTMLMediaElement) tick();
   }, true);
 
   // ---------------------------------------------------------------------------
@@ -91,7 +109,39 @@
     const eff = YD.effective(state);
     if (eff !== "ended") uiStep = null;
     if (eff === "ended" && uiStep === "reason") return "reason";
+    if (eff === "active") {
+      checkVideoFits();
+      if (blocked) return "wontfit";
+    }
     return eff;
+  }
+
+  // ---------------------------------------------------------------------------
+  // "Won't finish" check. The feed only lists videos that fit, but a video can
+  // still be opened that doesn't: time passed since the list loaded, autoplay,
+  // end-of-video suggestions, playlists or a direct link. Check when it starts.
+  // ---------------------------------------------------------------------------
+  function currentVideoId() {
+    if (location.pathname !== "/watch") return null;
+    return new URLSearchParams(location.search).get("v");
+  }
+
+  function checkVideoFits() {
+    if (fitSession !== state.startedAt) { // new session: start fresh
+      fitSession = state.startedAt;
+      approvedVideo = null;
+      blocked = null;
+    }
+    const id = currentVideoId();
+    if (blocked && blocked.id !== id) blocked = null; // navigated away
+    if (!id || blocked || id === approvedVideo) return;
+    if (document.querySelector(SEL.adShowing)) return; // wait for the real video
+    const video = document.querySelector(SEL.mainVideo);
+    if (!video || !isFinite(video.duration) || video.duration <= 0) return; // not loaded yet
+    const needSec = video.duration - video.currentTime;
+    const leftSec = (state.endsAt - Date.now()) / 1000;
+    if (needSec > leftSec + 5) blocked = { id, needSec, leftSec };
+    else approvedVideo = id;
   }
 
   async function startSession(minutes) {
@@ -152,6 +202,7 @@
     document.documentElement.classList.toggle("yd-locked", isBlocking());
     overlay.hidden = view === "active";
     pill.hidden = view !== "active";
+    progress.hidden = view !== "active";
     if (view !== "active") banner.hidden = true;
     overlay.replaceChildren();
 
@@ -163,7 +214,10 @@
     if (view === "loading") return; // just the dark backdrop
     const card = h("div", { class: "card", role: "dialog", "aria-modal": "true" });
     overlay.append(card);
-    ({ none: renderPrompt, ended: renderEnded, reason: renderReason, cooldown: renderCooldown })[view](card);
+    ({
+      none: renderPrompt, ended: renderEnded, reason: renderReason,
+      cooldown: renderCooldown, wontfit: renderWontFit,
+    })[view](card);
     const focusable = card.querySelector("[autofocus]");
     if (focusable) setTimeout(() => focusable.focus(), 0);
   }
@@ -248,6 +302,23 @@
     );
   }
 
+  function renderWontFit(card) {
+    const goBack = () => {
+      if (history.length > 1) history.back();
+      else location.href = "/";
+    };
+    append(card,
+      h("div", { class: "eyebrow" }, "YouDecide"),
+      h("h1", {}, "This video won't finish before your session ends"),
+      h("p", { class: "sub" },
+        `It needs ${YD.fmt(blocked.needSec * 1000)} and you have ${YD.fmt(blocked.leftSec * 1000)} left. `
+        + "Pick something shorter instead."),
+      h("div", { class: "actions" },
+        h("button", { class: "link", onclick: () => { location.href = "/"; } }, "Go to Home"),
+        h("button", { class: "primary", onclick: goBack, autofocus: true }, "Go back")),
+    );
+  }
+
   function renderCooldown(card) {
     const last = (state.extensions || []).at(-1);
     card.classList.add("cooldown");
@@ -275,7 +346,19 @@
       pill.classList.toggle("warn", left < 2 * 60_000);
       pill.classList.toggle("soon", left >= 2 * 60_000 && left < YD.ALMOST_OVER_MS);
       updateBanner(left);
+      updateProgress(left);
     }
+  }
+
+  // Thin bar across the top of the page that empties over the whole session.
+  function updateProgress(left) {
+    const total = state.endsAt - state.startedAt;
+    const pct = total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0;
+    progressFill.style.width = `${pct}%`;
+    progress.setAttribute("aria-valuenow", String(Math.round(pct)));
+    progress.title = `${YD.fmt(left)} of ${state.minutes} min left`;
+    progressFill.classList.toggle("soon", left >= 2 * 60_000 && left < YD.ALMOST_OVER_MS);
+    progressFill.classList.toggle("warn", left < 2 * 60_000);
   }
 
   // Near the end of a session most results are longer than the time left, so
@@ -452,6 +535,17 @@
       #banner strong { font-weight: 600; color: #fff3cc; }
       #banner.warn { background: #4a1210; color: #ffd6d3; border-color: #b3261e; }
       #banner.warn strong { color: #fff; }
+      #progress {
+        position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2147483646;
+        background: rgba(255,255,255,.08); pointer-events: none;
+      }
+      #progress[hidden] { display: none; }
+      #progress-fill {
+        height: 100%; width: 100%; background: #2ba640;
+        transition: width 1s linear, background-color .5s;
+      }
+      #progress-fill.soon { background: #e0a100; }
+      #progress-fill.warn { background: #e53935; }
     `;
   }
 })();
