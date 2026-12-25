@@ -16,8 +16,7 @@ A browser extension that makes you decide how long you'll watch YouTube.
 3. **When time is up**, YouTube is locked behind a "Viewing session has ended" screen.
    Videos pause and clicks and keyboard shortcuts are blocked.
 4. **To unlock**, you have to type (not paste) why you're extending, then wait out a
-   5-minute cooldown: *"Maybe stare at a wall for a bit and decide if you need to
-   continue watching."* Then you pick a new session length.
+   5-minute cooldown: *"Can you think of anything else that you could be doing now?"* Then you pick a new session length.
 
 The timer is saved as an end time, so reloading the page, opening new tabs or
 restarting the browser doesn't reset it. All YouTube tabs lock together. A lockout

@@ -327,8 +327,7 @@
     card.classList.add("cooldown");
     append(card,
       h("div", { class: "timer", id: "cooldown-timer" }, YD.fmt(state.cooldownEndsAt - Date.now())),
-      h("h1", {}, "Maybe stare at a wall for a bit"),
-      h("p", { class: "sub" }, "and decide if you need to continue watching."),
+      h("h1", {}, "Can you think of anything else that you could be doing now?"),
       last ? h("blockquote", {}, `Your reason: "${last.reason}"`) : null,
       h("button", { class: "link", onclick: closeTab }, "I'm done, close YouTube"),
     );
@@ -518,6 +517,7 @@
       .history li { color: #ccc; font-size: 14px; margin: 6px 0; }
       .when { color: #777; font-variant-numeric: tabular-nums; }
       .cooldown { text-align: center; }
+      .cooldown h1 { margin-bottom: 20px; }
       .timer { font-size: 72px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin-bottom: 8px; }
       blockquote { margin: 0 0 20px; padding: 12px 16px; background: #141416; border-radius: 10px; color: #bbb; font-style: italic; text-align: left; }
       #pill {

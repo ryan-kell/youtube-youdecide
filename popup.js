@@ -18,7 +18,7 @@ function render() {
     detailEl.textContent = `Ended at ${YD.fmtClock(state.endsAt)}`;
   } else if (eff === "cooldown") {
     statusEl.textContent = `Cooldown ${YD.fmt(state.cooldownEndsAt - now)}`;
-    detailEl.textContent = "Maybe stare at a wall for a bit.";
+    detailEl.textContent = "Can you think of anything else that you could be doing now?";
   } else {
     statusEl.textContent = "No session";
     detailEl.textContent = "You'll be asked how long when you open YouTube.";
